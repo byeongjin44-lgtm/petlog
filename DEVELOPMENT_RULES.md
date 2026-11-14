@@ -21,6 +21,11 @@
   - 예: `setErrorMessage(error.message)`
 - 오류 원인을 확인하고 해결한 뒤, 서비스 출시 단계에서 사용자 친화적인 메시지로 변환한다.
 - 임의의 에러 메시지로 실제 오류를 숨기지 않는다.
+- 새 폼은 공통 도구를 사용한다.
+  - 서버 검증: `lib/form.ts` (`readText`, `readDate`, `readNumber`, `readEnum` 등), 실패 시 `ActionState`로 오류 반환
+  - 화면: `app/components/form.tsx` (`FormErrorMessage`, `SubmitButton`, `DeleteButton`) + `useActionState`
+  - 이미지: `lib/images.ts` (`readImage`/`readImages` → `uploadImage`), 확장자는 파일 이름이 아니라 실제 내용으로 결정
+- 조회 실패(DB 오류)는 `throw new Error`로 `app/error.tsx`에 보내고, 데이터가 없을 때만 `notFound()`를 사용한다.
 
 ## 4. Supabase 개발 원칙
 

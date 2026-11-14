@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import Link from "next/link";
 import LogoutButton from "@/app/components/LogoutButton";
  
 export default async function Home() {
@@ -34,8 +35,17 @@ export default async function Home() {
         </div>
 
         <div className="flex w-full max-w-xs flex-col gap-3">
-           {user ? (
-            <LogoutButton />
+          {user ? (
+            <>
+              <Link
+                href="/pets"
+                className="flex h-12 items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white transition hover:bg-zinc-700"
+              >
+                내 반려동물
+              </Link>
+
+              <LogoutButton />
+            </>
           ) : (
             <>
               <a

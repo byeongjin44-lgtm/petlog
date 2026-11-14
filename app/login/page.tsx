@@ -118,11 +118,13 @@ export default function LoginPage() {
             <div className="h-px flex-1 bg-zinc-200" />
           </div>
 
+          {/* Google 로그인은 아직 연동 전이라 비활성화 (MVP 이후 연동) */}
           <button
             type="button"
-            className="h-12 w-full rounded-xl border border-zinc-200 bg-white text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
+            disabled
+            className="h-12 w-full cursor-not-allowed rounded-xl border border-zinc-200 bg-white text-sm font-semibold text-zinc-400"
           >
-            Google로 로그인
+            Google로 로그인 (준비 중)
           </button>
 
           <p className="mt-8 text-center text-sm text-zinc-500">

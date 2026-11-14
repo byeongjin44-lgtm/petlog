@@ -23,7 +23,7 @@ export default function LogoutButton() {
     <button
       type="button"
       onClick={handleLogout}
-      className="flex h-12 w-full items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white transition hover:bg-zinc-700"
+      className="flex h-12 w-full items-center justify-center rounded-xl border border-zinc-200 bg-white text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
     >
       로그아웃
     </button>

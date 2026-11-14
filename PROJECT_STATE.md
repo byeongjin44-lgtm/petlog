@@ -1,6 +1,6 @@
 ﻿# petLog 프로젝트 상태
 
-> 마지막 갱신: 2026-10-23 (반려동물 섹터 마무리)
+> 마지막 갱신: 2026-11-06 (MVP 일괄 작업: STEP 1-B + 앨범 + 병원/건강 — 브랜치 `feat/mvp-album-health`, 로컬 검증 전)
 
 ## 현재 개발 상태
 
@@ -11,10 +11,16 @@
 3. 인증 섹터 (회원가입 / 로그인 / 세션 유지 / 로그아웃 / 접근 보호) — Google 로그인 제외
 4. 반려동물 섹터 (CRUD + 프로필 이미지 관리)
 
+구현 완료 · 로컬 검증 대기 (브랜치 `feat/mvp-album-health`):
+
+5. STEP 1-B (오류 화면 표시, 서버 입력값 검증, 이미지 업로드 보안, `proxy.ts` 세션 갱신)
+6. 앨범 섹터 (업로드 · 목록 · 상세 · 삭제)
+7. 병원/건강 섹터 (진료 기록 CRUD, 예방접종 CRUD, 체중·컨디션 기록, 다가오는 일정)
+
 다음 작업:
 
-1. **STEP 1-B: 서버 오류 표시, 입력값 검증, 이미지 업로드 보안 및 세션 갱신 검증**
-2. 병원·건강 기록 섹터 개발
+1. **migration SQL 실행 → localhost 검증 → `main` 병합** (8장 체크리스트)
+2. MVP 출시 준비 (배포, 개인정보처리방침/이용약관, 운영용 오류 메시지 전환)
 
 ---
 
@@ -80,31 +86,37 @@ https://github.com/byeongjin44-lgtm/petlog
 ## 5. 현재 프로젝트 구조
 
 ```
+proxy.ts                          # 매 요청 로그인 토큰 갱신 (Next 16의 middleware)
 app/
-├── globals.css
-├── layout.tsx
-├── page.tsx                      # 메인 (로그인 상태 표시, 로그아웃)
+├── error.tsx                     # 공통 오류 화면 (조회 실패 등, 404와 구분)
+├── layout.tsx / page.tsx         # 메인 (로그인 시 "내 반려동물" 이동)
 ├── components/
-│   ├── LogoutButton.tsx          # 로그아웃 (Client)
-│   └── DateInput.tsx             # 클릭 시 달력이 열리는 날짜 입력 (Client)
-├── login/
-│   └── page.tsx
-├── signup/
-│   └── page.tsx
+│   ├── form.tsx                  # Field, FormErrorMessage, SubmitButton, DeleteButton (Client)
+│   ├── LogoutButton.tsx
+│   └── DateInput.tsx
+├── login/ · signup/
 └── pets/
-    ├── page.tsx                  # 목록
-    ├── new/
-    │   └── page.tsx              # 등록 (Server Action)
+    ├── actions.ts                # 반려동물 등록/수정/삭제 Server Action
+    ├── PetForm.tsx               # 등록·수정 공통 폼 (useActionState로 오류 표시)
+    ├── ProfileImageInput.tsx     # 사진 미리보기
+    ├── page.tsx · new/
     └── [id]/
-        ├── page.tsx              # 상세 + 삭제 (Server Action)
-        ├── DeletePetButton.tsx   # 삭제 확인창 (Client)
-        └── edit/
-            ├── page.tsx          # 수정 (Server Action)
-            └── ProfileImageInput.tsx  # 사진 선택 미리보기 (Client)
+        ├── page.tsx              # 상세 + 다가오는 일정 + 하위 메뉴 + 삭제
+        ├── edit/
+        ├── photos/               # 앨범: 목록+업로드, [photoId] 상세·삭제
+        ├── hospital/             # 진료: 목록, new, [recordId] 상세·삭제, [recordId]/edit
+        ├── vaccinations/         # 접종: 목록, new, [recordId]/edit (수정·삭제)
+        └── health/               # 체중·컨디션: 목록+입력+삭제
 lib/
-└── supabase/
-    ├── client.ts                 # 브라우저용 Supabase Client
-    └── server.ts                 # 서버용 Supabase Client (cookie 기반)
+├── auth.ts                       # requireUser()
+├── form.ts                       # 입력값 검증 공통 (readText/readDate/readNumber/readEnum ...)
+├── images.ts                     # 이미지 검사(실제 파일 시그니처)·업로드·삭제·URL
+├── pets.ts                       # 종류/성별 값, 반려동물·기록 조회(404/오류 구분)
+├── ui.ts                         # 공통 Tailwind class
+└── supabase/ client.ts · server.ts · proxy.ts
+supabase/
+└── migrations/
+    └── 20261106000000_album_and_health.sql   # 새 테이블 4개 + RLS + 버킷 제한 (실행 필요)
 docs/
 └── database/
     └── pets_baseline_reference.sql   # 참고용 스키마 문서 (실행 금지)
@@ -160,17 +172,32 @@ docs/
 - [x] 생년월일 입력칸 전체 클릭 시 달력 열림 (`showPicker()`)
 - [x] 프로필 사진 변경 시 저장 전 미리보기 / 선택 취소
 
-### 앨범 섹터
-- [ ] 사진 업로드
-- [ ] 사진 목록
-- [ ] 사진 상세
-- [ ] 사진 삭제
+### STEP 1-B (구현 완료, 로컬 검증 대기)
+- [x] Server Action 실패 시 화면에 오류 표시 (`useActionState`, 실제 error.message 노출), 실패 시 입력값 유지
+- [x] 목록 조회 실패와 "등록된 반려동물 없음" 구분, 상세/수정의 DB 오류와 404 구분 (`app/error.tsx`)
+- [x] 서버 측 입력값 검증 (species·gender 허용값, 날짜 형식, 숫자 범위, 길이 제한)
+- [x] 이미지 업로드 보안: 파일 실제 시그니처로 JPG/PNG/GIF/WEBP 판별, 5MB 제한, 확장자는 서버가 결정
+- [x] 버킷 크기/MIME 제한 SQL 작성 (migration에 포함, 실행 필요)
+- [x] `proxy.ts` 도입 (세션 갱신)
+- [x] 메인 → 내 반려동물 이동, 반려동물 상세 → 앨범/진료/접종/건강 이동
+- [x] Google 로그인 버튼 "준비 중" 비활성화
+- [ ] 액세스 토큰 만료(약 1시간) 이후 로그인 유지 실사용 확인
 
-### 병원/건강기록 섹터
-- [ ] 병원 기록
-- [ ] 진료 기록
-- [ ] 예방접종 기록
-- [ ] 건강 관련 기록
+### 앨범 섹터 (구현 완료, 로컬 검증 대기)
+- [x] 사진 업로드 (여러 장, 촬영일·설명 선택 입력, Storage `{user_id}/album/{uuid}.{ext}`)
+- [x] 사진 목록 (그리드)
+- [x] 사진 상세 (원본 보기)
+- [x] 사진 삭제 (DB 삭제 후 Storage 정리)
+- [x] 반려동물 삭제 시 앨범 Storage 파일도 정리
+
+### 병원/건강기록 섹터 (구현 완료, 로컬 검증 대기)
+- [x] 진료 기록 (병원 이름·사유·진단·처치·진료비·다음 진료 예정일·메모) 등록/목록/상세/수정/삭제
+- [x] 예방접종 기록 (접종명 추천 목록, 다음 접종 예정일) 등록/목록/수정/삭제
+- [x] 건강 기록 (체중·컨디션 메모), 가장 최근 날짜 체중을 pets.weight에 반영
+- [x] 반려동물 상세에 "다가오는 일정" (다음 진료 / 다음 접종)
+- [ ] 알림 (MVP 이후)
+- [ ] 병원 첨부자료 (MVP 이후)
+- [ ] places 연동 (MVP 이후, 현재 병원 이름은 text)
 
 ---
 
@@ -196,6 +223,11 @@ docs/
 - `pet-images` 버킷 Public, 파일 크기·MIME 제한 미설정
 - 기존 URL 방식 데이터 0건 (데이터 변환 불필요)
 
+### 2026-11-06 일괄 작업 (브랜치 `feat/mvp-album-health`)
+- 작업 환경에 npm 패키지를 설치할 수 없어 `npm run lint` / `npx tsc --noEmit` / `npm run build`와 브라우저 테스트를 **실행하지 못함**
+- 임시 타입 정의를 사용한 TypeScript 검사로 문법·함수 연결 오류만 확인
+- migration SQL은 **실제 DB에 실행되지 않음**
+
 ### 미검증 / 미완료
 - pets 컬럼 타입·기본값·제약조건, RLS·Storage 정책의 실제 정의와 참고 문서의 일치 여부
 - Supabase CLI 기반 정식 baseline 및 migration history 구축
@@ -205,28 +237,36 @@ docs/
 
 ## 8. 다음 작업
 
-### STEP 1-B: 서버 오류 표시, 입력값 검증, 이미지 업로드 보안 및 세션 갱신 검증
-1. Server Action 실패 시 화면에 오류 표시 (`useActionState`, 개발 중 `error.message` 노출)
-2. 목록 조회 실패와 "등록된 반려동물 없음" 구분, 상세/수정의 일반 오류와 404 구분
-3. 서버 측 입력값 검증 (species·gender 허용값, weight 숫자/음수, 필수값)
-4. 이미지 업로드 보안 (MIME·확장자·용량 검증, 버킷 크기/MIME 제한 검토)
-5. 세션 갱신 검증 및 `proxy.ts` 도입 여부 결정
-6. 이미지 고아 파일 처리 방안 검토
+### 1. 로컬 검증 체크리스트 (feat/mvp-album-health)
+1. `git fetch && git checkout feat/mvp-album-health`
+2. Supabase SQL Editor에서 `supabase/migrations/20261106000000_album_and_health.sql` 실행
+3. `npm run lint`, `npx tsc --noEmit`, `npm run build`
+4. `npm run dev` 후 확인
+   - 반려동물 등록/수정: 필수값 누락·잘못된 파일(예: .txt 이름만 .jpg로 바꾼 파일)·5MB 초과 시 빨간 오류 문구, 입력값 유지
+   - 앨범: 여러 장 업로드 → 목록 → 상세 → 삭제 (Storage `album/` 폴더 생성·삭제 확인)
+   - 진료 기록: 등록 → 상세 → 수정 → 삭제, 다음 진료 예정일이 상세 화면 "다가오는 일정"에 표시
+   - 예방접종: 등록 → 수정 → 삭제
+   - 건강 기록: 체중 입력 시 반려동물 "현재 체중" 갱신, 삭제
+   - 반려동물 삭제 시 하위 기록·앨범 파일 함께 삭제 (테스트 전용 데이터로)
+   - 다른 계정에서 다른 사람 기록 URL 접근 시 404
+   - 1시간 이상 지난 뒤 새로고침 시 로그인 유지
+5. 통과하면 `main`에 병합
 
-### 이후: 병원·건강 기록 섹터
-1. hospital_records 데이터 모델 설계
-2. pets 관계 및 삭제 정책(FK cascade / soft delete) 결정
-3. 향후 places 연동 구조 고려
-4. RLS 설계
-5. 병원 기록 등록 / 목록 / 상세 / 수정 / 삭제
-6. 다음 진료 예정일
-7. 향후 알림 기능 연결
-8. 병원 첨부자료 구조
+### 2. MVP 출시 준비
+1. 배포 (Vercel 등) 및 환경변수 설정, Supabase Auth의 Site URL / Redirect URL 설정
+2. 이메일 인증 정책 확인 (회원가입 후 흐름)
+3. 개인정보처리방침 · 이용약관 페이지
+4. 운영용 오류 메시지 전환 (개발 중 error.message 노출 → 사용자 친화 문구)
+5. 공개 버킷 사용 여부 재검토 (현재 사진 URL을 아는 사람은 열람 가능 → signed URL 전환 검토)
+
+### 이후
+- 알림 (다음 진료/접종 예정일)
+- 병원 첨부자료
+- places 계층과 병원 연결
 
 ### 기타 미완료
 - Google 로그인 실제 연동
 - 프로필 이미지만 단독 삭제
-- 메인 ↔ 반려동물 화면 간 네비게이션
 - Supabase CLI 기반 migration history 구축
 
 ---

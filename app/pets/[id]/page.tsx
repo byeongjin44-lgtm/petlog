@@ -1,149 +1,85 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import DeletePetButton from "./DeletePetButton";
+import { DeleteButton } from "@/app/components/form";
+import { requireUser } from "@/lib/auth";
+import { todayInKorea } from "@/lib/form";
+import { imageUrl } from "@/lib/images";
+import { genderLabel, getPetOrNotFound, speciesLabel } from "@/lib/pets";
+import { backLinkClass, primaryButtonClass } from "@/lib/ui";
+import { deletePet } from "../actions";
 
 type PetDetailPageProps = {
-  params: Promise<{
-    id: string;
-  }>;
+  params: Promise<{ id: string }>;
 };
 
-export default async function PetDetailPage({
-  params,
-}: PetDetailPageProps) {
+const SECTIONS = [
+  { href: "photos", title: "앨범", description: "사진 기록" },
+  { href: "hospital", title: "진료 기록", description: "병원 방문·진단·처방" },
+  { href: "vaccinations", title: "예방접종", description: "접종일·다음 예정일" },
+  { href: "health", title: "건강 기록", description: "체중·컨디션 메모" },
+];
+
+export default async function PetDetailPage({ params }: PetDetailPageProps) {
   const { id } = await params;
+  const { supabase } = await requireUser();
 
-  const supabase = await createClient();
+  const pet = await getPetOrNotFound(supabase, id);
+  const profileUrl = imageUrl(supabase, pet.profile_image_path);
+  const today = todayInKorea();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // 다가오는 일정: 다음 진료 예정일 / 다음 접종 예정일 (오늘 이후 가장 빠른 것)
+  const [nextVisit, nextVaccination] = await Promise.all([
+    supabase
+      .from("hospital_records")
+      .select("id, hospital_name, next_visit_date")
+      .eq("pet_id", pet.id)
+      .gte("next_visit_date", today)
+      .order("next_visit_date", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("vaccinations")
+      .select("id, vaccine_name, next_due_on")
+      .eq("pet_id", pet.id)
+      .gte("next_due_on", today)
+      .order("next_due_on", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
-  if (!user) {
-    redirect("/login");
-  }
+  const scheduleError = nextVisit.error ?? nextVaccination.error;
 
-  const { data: pet, error } = await supabase
-    .from("pets")
-    .select(
-      "id, name, species, breed, gender, neutered, birth_date, weight, profile_image_path"
-    )
-    .eq("id", id)
-    .single();
-
-  if (error || !pet) {
-    notFound();
-  }
-
-  const imageUrl =
-    pet.profile_image_path
-      ? supabase.storage
-          .from("pet-images")
-          .getPublicUrl(
-            pet.profile_image_path
-          ).data.publicUrl
-      : null;
-
-  const speciesText =
-    pet.species === "dog"
-      ? "강아지"
-      : pet.species === "cat"
-        ? "고양이"
-        : "기타";
-
-  const genderText =
-    pet.gender === "male"
-      ? "수컷"
-      : pet.gender === "female"
-        ? "암컷"
-        : "미등록";
-
-  async function deletePet() {
-    "use server";
-
-    const supabase = await createClient();
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      redirect("/login");
-    }
-
-    // RLS를 통과한 본인의 pet만 조회 가능
-    const {
-      data: currentPet,
-      error: currentPetError,
-    } = await supabase
-      .from("pets")
-      .select("id, profile_image_path")
-      .eq("id", id)
-      .single();
-
-    if (currentPetError || !currentPet) {
-      notFound();
-    }
-
-    // DB 데이터를 먼저 삭제
-    const { error: deleteError } =
-      await supabase
-        .from("pets")
-        .delete()
-        .eq("id", id);
-
-    if (deleteError) {
-      console.error(
-        "반려동물 삭제 실패:",
-        deleteError
-      );
-      return;
-    }
-
-    // DB 삭제가 성공한 후 Storage 이미지 정리
-    if (currentPet.profile_image_path) {
-      const { error: removeError } =
-        await supabase.storage
-          .from("pet-images")
-          .remove([
-            currentPet.profile_image_path,
-          ]);
-
-      if (removeError) {
-        console.error(
-          "프로필 이미지 삭제 실패:",
-          removeError
-        );
-      }
-    }
-
-    redirect("/pets");
-  }
+  const rows = [
+    { label: "성별", value: genderLabel(pet.gender) },
+    {
+      label: "중성화",
+      value:
+        pet.neutered === null ? "미등록" : pet.neutered ? "완료" : "안 함",
+    },
+    { label: "생년월일", value: pet.birth_date ?? "미등록" },
+    {
+      label: "현재 체중",
+      value: pet.weight !== null ? `${pet.weight} kg` : "미등록",
+    },
+  ];
 
   return (
     <main className="min-h-screen bg-white">
       <section className="mx-auto max-w-xl px-6 py-12">
         <div className="flex items-center justify-between">
-          <Link
-            href="/pets"
-            className="text-sm font-medium text-zinc-500 hover:text-zinc-900"
-          >
+          <Link href="/pets" className={backLinkClass}>
             ← 내 반려동물
           </Link>
 
-          <Link
-            href={`/pets/${pet.id}/edit`}
-            className="rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-zinc-700"
-          >
+          <Link href={`/pets/${pet.id}/edit`} className={primaryButtonClass}>
             정보 수정
           </Link>
         </div>
 
         <div className="mt-6 overflow-hidden rounded-3xl border border-zinc-200">
-          {imageUrl ? (
+          {profileUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={imageUrl}
+              src={profileUrl}
               alt={pet.name}
               className="aspect-square w-full object-cover"
             />
@@ -154,70 +90,89 @@ export default async function PetDetailPage({
           )}
 
           <div className="p-6">
-            <h1 className="text-3xl font-bold text-zinc-900">
-              {pet.name}
-            </h1>
+            <h1 className="text-3xl font-bold text-zinc-900">{pet.name}</h1>
 
             <p className="mt-2 text-zinc-500">
-              {speciesText}
-              {pet.breed
-                ? ` · ${pet.breed}`
-                : ""}
+              {speciesLabel(pet.species)}
+              {pet.breed ? ` · ${pet.breed}` : ""}
             </p>
 
             <div className="mt-8 space-y-4 border-t border-zinc-100 pt-6">
-              <div className="flex justify-between">
-                <span className="text-sm text-zinc-500">
-                  성별
-                </span>
-
-                <span className="text-sm font-medium text-zinc-900">
-                  {genderText}
-                </span>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="text-sm text-zinc-500">
-                  중성화
-                </span>
-
-                <span className="text-sm font-medium text-zinc-900">
-                  {pet.neutered === null
-                    ? "미등록"
-                    : pet.neutered
-                      ? "완료"
-                      : "안 함"}
-                </span>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="text-sm text-zinc-500">
-                  생년월일
-                </span>
-
-                <span className="text-sm font-medium text-zinc-900">
-                  {pet.birth_date ?? "미등록"}
-                </span>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="text-sm text-zinc-500">
-                  현재 체중
-                </span>
-
-                <span className="text-sm font-medium text-zinc-900">
-                  {pet.weight !== null
-                    ? `${pet.weight} kg`
-                    : "미등록"}
-                </span>
-              </div>
+              {rows.map((row) => (
+                <div key={row.label} className="flex justify-between">
+                  <span className="text-sm text-zinc-500">{row.label}</span>
+                  <span className="text-sm font-medium text-zinc-900">
+                    {row.value}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        <div className="mt-6">
-          <DeletePetButton
-            deleteAction={deletePet}
+        <div className="mt-6 rounded-2xl bg-zinc-50 p-5">
+          <h2 className="text-sm font-semibold text-zinc-900">다가오는 일정</h2>
+
+          {scheduleError ? (
+            <p className="mt-3 text-sm text-red-600">
+              일정 조회 실패: {scheduleError.message}
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2 text-sm text-zinc-700">
+              <li>
+                다음 진료:{" "}
+                {nextVisit.data ? (
+                  <Link
+                    href={`/pets/${pet.id}/hospital/${nextVisit.data.id}`}
+                    className="font-medium underline"
+                  >
+                    {nextVisit.data.next_visit_date} ·{" "}
+                    {nextVisit.data.hospital_name}
+                  </Link>
+                ) : (
+                  <span className="text-zinc-400">없음</span>
+                )}
+              </li>
+              <li>
+                다음 접종:{" "}
+                {nextVaccination.data ? (
+                  <Link
+                    href={`/pets/${pet.id}/vaccinations`}
+                    className="font-medium underline"
+                  >
+                    {nextVaccination.data.next_due_on} ·{" "}
+                    {nextVaccination.data.vaccine_name}
+                  </Link>
+                ) : (
+                  <span className="text-zinc-400">없음</span>
+                )}
+              </li>
+            </ul>
+          )}
+        </div>
+
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          {SECTIONS.map((section) => (
+            <Link
+              key={section.href}
+              href={`/pets/${pet.id}/${section.href}`}
+              className="rounded-2xl border border-zinc-200 p-5 transition hover:shadow-md"
+            >
+              <p className="font-semibold text-zinc-900">{section.title}</p>
+              <p className="mt-1 text-xs text-zinc-500">
+                {section.description}
+              </p>
+            </Link>
+          ))}
+        </div>
+
+        <div className="mt-10">
+          <DeleteButton
+            action={deletePet.bind(null, pet.id)}
+            label="반려동물 삭제"
+            confirmMessage={
+              "정말 이 반려동물을 삭제하시겠습니까?\n앨범·진료·접종·건강 기록도 모두 삭제되며 복구할 수 없습니다."
+            }
           />
         </div>
       </section>
