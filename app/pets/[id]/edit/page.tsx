@@ -15,6 +15,7 @@ export default async function EditPetPage({ params }: EditPetPageProps) {
   const { supabase } = await requireUser();
 
   const pet = await getPetOrNotFound(supabase, id);
+  const currentImageUrl = await imageUrl(supabase, pet.profile_image_path);
 
   return (
     <main className="min-h-screen bg-white">
@@ -34,7 +35,7 @@ export default async function EditPetPage({ params }: EditPetPageProps) {
         <PetForm
           action={updatePet.bind(null, pet.id)}
           pet={pet}
-          currentImageUrl={imageUrl(supabase, pet.profile_image_path)}
+          currentImageUrl={currentImageUrl}
           submitLabel="수정 완료"
         />
       </section>

@@ -6,6 +6,7 @@ import {
   ActionState,
   failure,
   formErrorMessage,
+  serverErrorMessage,
   isUuid,
   readBoolean,
   readDate,
@@ -71,12 +72,10 @@ export async function createPet(
   });
 
   if (insertError) {
-    console.error("반려동물 등록 실패:", insertError);
-
     // DB 등록에 실패했다면 방금 업로드한 이미지 정리
     await removeImages(supabase, [profileImagePath]);
 
-    return failure(formData, `반려동물 등록 실패: ${insertError.message}`);
+    return failure(formData, serverErrorMessage("반려동물을 등록하지 못했습니다.", insertError));
   }
 
   redirect("/pets");
@@ -101,7 +100,7 @@ export async function updatePet(
     .maybeSingle();
 
   if (currentPetError) {
-    return failure(formData, `반려동물 조회 실패: ${currentPetError.message}`);
+    return failure(formData, serverErrorMessage("반려동물 정보를 불러오지 못했습니다.", currentPetError));
   }
 
   if (!currentPet) {
@@ -140,12 +139,10 @@ export async function updatePet(
     .eq("id", petId);
 
   if (updateError) {
-    console.error("반려동물 수정 실패:", updateError);
-
     // 새 이미지는 올라갔는데 DB 수정이 실패했다면 새 이미지 정리
     await removeImages(supabase, [newImagePath]);
 
-    return failure(formData, `반려동물 수정 실패: ${updateError.message}`);
+    return failure(formData, serverErrorMessage("반려동물 정보를 저장하지 못했습니다.", updateError));
   }
 
   // DB 수정까지 성공한 경우에만 이전 이미지 삭제
@@ -171,7 +168,12 @@ export async function deletePet(petId: string): Promise<ActionState> {
     .maybeSingle();
 
   if (currentPetError) {
-    return { error: `반려동물 조회 실패: ${currentPetError.message}` };
+    return {
+      error: serverErrorMessage(
+        "반려동물 정보를 불러오지 못했습니다.",
+        currentPetError
+      ),
+    };
   }
 
   if (!currentPet) {
@@ -186,7 +188,7 @@ export async function deletePet(petId: string): Promise<ActionState> {
     .eq("pet_id", petId);
 
   if (photosError) {
-    return { error: `앨범 사진 조회 실패: ${photosError.message}` };
+    return { error: serverErrorMessage("앨범 사진을 확인하지 못해 삭제를 멈췄습니다.", photosError) };
   }
 
   // DB 데이터를 먼저 삭제 (진료·접종·건강·앨범 기록은 cascade로 함께 삭제)
@@ -196,8 +198,7 @@ export async function deletePet(petId: string): Promise<ActionState> {
     .eq("id", petId);
 
   if (deleteError) {
-    console.error("반려동물 삭제 실패:", deleteError);
-    return { error: `반려동물 삭제 실패: ${deleteError.message}` };
+    return { error: serverErrorMessage("반려동물을 삭제하지 못했습니다.", deleteError) };
   }
 
   // DB 삭제가 성공한 후 Storage 이미지 정리

@@ -12,7 +12,8 @@ export default function LogoutButton() {
     const { error } = await supabase.auth.signOut();
 
     if (error) {
-      alert(error.message);
+      console.error("로그아웃 실패:", error);
+      alert("로그아웃하지 못했습니다. 잠시 후 다시 시도해주세요.");
       return;
     }
 

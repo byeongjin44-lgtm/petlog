@@ -33,7 +33,7 @@ export default async function PhotoDetailPage({
     photoId
   );
 
-  const url = imageUrl(supabase, photo.image_path);
+  const url = await imageUrl(supabase, photo.image_path);
 
   return (
     <main className="min-h-screen bg-white">

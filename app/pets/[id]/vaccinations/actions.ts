@@ -7,6 +7,7 @@ import {
   failure,
   FormError,
   formErrorMessage,
+  serverErrorMessage,
   isUuid,
   readDate,
   readText,
@@ -64,8 +65,7 @@ export async function createVaccination(
     .insert({ user_id: user.id, pet_id: petId, ...input });
 
   if (error) {
-    console.error("예방접종 등록 실패:", error);
-    return failure(formData, `예방접종 등록 실패: ${error.message}`);
+    return failure(formData, serverErrorMessage("예방접종 기록을 저장하지 못했습니다.", error));
   }
 
   redirect(`/pets/${petId}/vaccinations`);
@@ -99,8 +99,7 @@ export async function updateVaccination(
     .select("id");
 
   if (error) {
-    console.error("예방접종 수정 실패:", error);
-    return failure(formData, `예방접종 수정 실패: ${error.message}`);
+    return failure(formData, serverErrorMessage("예방접종 기록을 저장하지 못했습니다.", error));
   }
 
   if (data.length === 0) {
@@ -127,7 +126,7 @@ export async function deleteVaccination(
     .eq("pet_id", petId);
 
   if (error) {
-    return { error: `예방접종 삭제 실패: ${error.message}` };
+    return { error: serverErrorMessage("예방접종 기록을 삭제하지 못했습니다.", error) };
   }
 
   redirect(`/pets/${petId}/vaccinations`);

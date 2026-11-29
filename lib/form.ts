@@ -23,6 +23,26 @@ export function formErrorMessage(error: unknown): string {
   throw error;
 }
 
+// DB·Storage 등 서버 오류를 사용자용 문구로 바꾼다.
+// - 원문은 console.error로 서버 로그에 남긴다.
+// - 개발 중(npm run dev)에는 원인 확인을 위해 원문을 괄호로 덧붙인다.
+//   예: serverErrorMessage("저장하지 못했습니다.", error)
+//     → 운영: "저장하지 못했습니다. 잠시 후 다시 시도해주세요."
+export function serverErrorMessage(
+  summary: string,
+  error: { message: string }
+): string {
+  console.error(summary, error);
+
+  const message = `${summary} 잠시 후 다시 시도해주세요.`;
+
+  if (process.env.NODE_ENV === "development") {
+    return `${message} (${error.message})`;
+  }
+
+  return message;
+}
+
 // 실패했을 때 폼에 다시 채워 넣을 값 (파일 제외)
 export function formValues(formData: FormData) {
   const values: Record<string, string> = {};

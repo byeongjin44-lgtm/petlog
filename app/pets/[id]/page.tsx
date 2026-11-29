@@ -23,7 +23,7 @@ export default async function PetDetailPage({ params }: PetDetailPageProps) {
   const { supabase } = await requireUser();
 
   const pet = await getPetOrNotFound(supabase, id);
-  const profileUrl = imageUrl(supabase, pet.profile_image_path);
+  const profileUrl = await imageUrl(supabase, pet.profile_image_path);
   const today = todayInKorea();
 
   // 다가오는 일정: 다음 진료 예정일 / 다음 접종 예정일 (오늘 이후 가장 빠른 것)
@@ -47,6 +47,10 @@ export default async function PetDetailPage({ params }: PetDetailPageProps) {
   ]);
 
   const scheduleError = nextVisit.error ?? nextVaccination.error;
+
+  if (scheduleError) {
+    console.error("다가오는 일정 조회 실패:", scheduleError);
+  }
 
   const rows = [
     { label: "성별", value: genderLabel(pet.gender) },
@@ -115,7 +119,7 @@ export default async function PetDetailPage({ params }: PetDetailPageProps) {
 
           {scheduleError ? (
             <p className="mt-3 text-sm text-red-600">
-              일정 조회 실패: {scheduleError.message}
+              일정을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.
             </p>
           ) : (
             <ul className="mt-3 space-y-2 text-sm text-zinc-700">

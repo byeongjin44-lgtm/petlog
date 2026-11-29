@@ -7,6 +7,7 @@ import {
   ActionState,
   failure,
   formErrorMessage,
+  serverErrorMessage,
   isUuid,
   readDate,
   readText,
@@ -63,10 +64,9 @@ export async function uploadPhotos(
   );
 
   if (insertError) {
-    console.error("앨범 사진 등록 실패:", insertError);
     // DB 기록 실패 시 방금 올린 파일 정리
     await removeImages(supabase, uploadedPaths);
-    return failure(formData, `앨범 사진 등록 실패: ${insertError.message}`);
+    return failure(formData, serverErrorMessage("사진을 저장하지 못했습니다.", insertError));
   }
 
   // 같은 화면에 머무르므로 목록을 새로 그리도록 알린다.
@@ -94,7 +94,7 @@ export async function deletePhoto(
     .maybeSingle();
 
   if (photoError) {
-    return { error: `사진 조회 실패: ${photoError.message}` };
+    return { error: serverErrorMessage("사진 정보를 불러오지 못했습니다.", photoError) };
   }
 
   if (!photo) {
@@ -107,7 +107,7 @@ export async function deletePhoto(
     .eq("id", photoId);
 
   if (deleteError) {
-    return { error: `사진 삭제 실패: ${deleteError.message}` };
+    return { error: serverErrorMessage("사진을 삭제하지 못했습니다.", deleteError) };
   }
 
   await removeImages(supabase, [photo.image_path]);

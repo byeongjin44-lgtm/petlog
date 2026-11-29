@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { imageUrl } from "@/lib/images";
+import { imageUrls } from "@/lib/images";
 import { getPetOrNotFound } from "@/lib/pets";
 import { backLinkClass } from "@/lib/ui";
 import { uploadPhotos } from "./actions";
@@ -25,6 +25,11 @@ export default async function PhotosPage({ params }: PhotosPageProps) {
   if (error) {
     throw new Error(`앨범 조회 실패: ${error.message}`);
   }
+
+  const urls = await imageUrls(
+    supabase,
+    photos.map((photo) => photo.image_path)
+  );
 
   return (
     <main className="min-h-screen bg-white">
@@ -55,13 +60,19 @@ export default async function PhotosPage({ params }: PhotosPageProps) {
                 href={`/pets/${pet.id}/photos/${photo.id}`}
                 className="group relative overflow-hidden rounded-xl bg-zinc-100"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={imageUrl(supabase, photo.image_path) ?? ""}
-                  alt={photo.caption ?? `${pet.name} 사진`}
-                  loading="lazy"
-                  className="aspect-square w-full object-cover transition group-hover:opacity-90"
-                />
+                {urls[photo.image_path] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={urls[photo.image_path]}
+                    alt={photo.caption ?? `${pet.name} 사진`}
+                    loading="lazy"
+                    className="aspect-square w-full object-cover transition group-hover:opacity-90"
+                  />
+                ) : (
+                  <div className="flex aspect-square w-full items-center justify-center text-xs text-zinc-400">
+                    사진을 불러오지 못했습니다
+                  </div>
+                )}
                 {photo.caption && (
                   <span className="absolute inset-x-0 bottom-0 truncate bg-black/40 px-2 py-1 text-xs text-white">
                     {photo.caption}

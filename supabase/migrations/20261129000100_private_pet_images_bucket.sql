@@ -1,0 +1,48 @@
+-- ============================================================
+-- petLog: pet-images 버킷 비공개 전환
+-- ============================================================
+-- ⚠ 실행 시점: 사진 임시 주소(signed URL) 코드가 운영에 배포된 "후"에 실행한다.
+--   (브랜치 feat/launch-essentials 의 lib/images.ts imageUrl/imageUrls)
+--   배포 전에 실행하면 기존 코드가 쓰는 공개 주소(getPublicUrl)가 막혀
+--   모든 사진이 보이지 않게 된다.
+--
+-- 실행 방법: Supabase Dashboard → SQL Editor 에 붙여넣고 Run
+--
+-- 이 파일이 하는 일
+--   pet-images 버킷을 Public → Private 으로 바꾼다.
+--   이후에는 주소를 아는 사람도 사진을 열 수 없고,
+--   앱이 로그인한 본인에게만 1시간짜리 임시 주소를 만들어 보여준다.
+--
+-- 실행 전 확인 (중요)
+--   임시 주소를 만들려면 로그인 사용자가 본인 파일을 조회(select)할 수 있는
+--   Storage 정책이 있어야 한다.
+--   현재 알고 있는 것 (docs/database/pets_baseline_reference.sql 기준)
+--     - "pet-images Storage 정책 4종 존재" 는 사용자 SQL Editor 확인 항목이다.
+--     - 정책의 실제 정의는 "실제 DB와 대조하지 않음" 항목이며,
+--       문서에는 "본인의 파일만 업로드/수정/삭제할 수 있도록 구성" 이라고만 적혀 있다.
+--     → 4종에 본인 폴더 select 정책이 포함되어 있는지는 확인되지 않았다. 단정하지 않는다.
+--   아래 SQL로 select 정책이 있는지 먼저 확인한다.
+--     select policyname, cmd, qual
+--     from pg_policies
+--     where schemaname = 'storage' and tablename = 'objects';
+--     -- cmd = 'SELECT' 이고 조건에 (storage.foldername(name))[1] = auth.uid()::text
+--     -- 같은 본인 폴더 조건이 있으면 OK
+--   select 정책이 없다면, 코드 배포 전에 아래 정책을 먼저 추가해야 사진이 보인다.
+--   (필요할 때만 주석을 풀어 따로 실행)
+--     create policy "Users can view own pet images"
+--     on storage.objects for select
+--     to authenticated
+--     using (
+--       bucket_id = 'pet-images'
+--       and (storage.foldername(name))[1] = (select auth.uid())::text
+--     );
+--
+-- 데이터 변경 위험
+--   - 파일 삭제/변경 없음. 버킷 공개 여부 설정만 바뀐다.
+--   - 이미 밖으로 공유된 공개 주소는 이후 열리지 않는다.
+--   - 되돌리기: update storage.buckets set public = true where id = 'pet-images';
+-- ============================================================
+
+update storage.buckets
+set public = false
+where id = 'pet-images';

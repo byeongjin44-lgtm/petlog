@@ -1,4 +1,4 @@
-import { FormError } from "@/lib/form";
+import { FormError, serverErrorMessage } from "@/lib/form";
 import type { ServerSupabase } from "@/lib/auth";
 
 export const IMAGE_BUCKET = "pet-images";
@@ -131,8 +131,10 @@ export async function uploadImage(
     });
 
   if (error) {
-    console.error("이미지 업로드 실패:", error);
-    return { path: null, error: `사진 업로드 실패: ${error.message}` };
+    return {
+      path: null,
+      error: serverErrorMessage("사진을 올리지 못했습니다.", error),
+    };
   }
 
   return { path, error: null };
@@ -158,13 +160,63 @@ export async function removeImages(
   }
 }
 
-export function imageUrl(
+// 사진 주소는 1시간 동안만 열리는 임시 주소(signed URL)로 만든다.
+// 버킷을 비공개로 바꿔도 본인 사진은 계속 보이고, 주소가 밖으로 퍼져도 1시간 뒤에는 열리지 않는다.
+// (Storage 정책에서 본인 파일 조회(select)가 허용되어 있어야 한다.)
+export const SIGNED_URL_SECONDS = 60 * 60;
+
+// 주소를 만들지 못하면 화면은 계속 보여주고(사진만 빠짐) 원인은 로그에 남긴다.
+export async function imageUrl(
   supabase: ServerSupabase,
   path: string | null
-): string | null {
+): Promise<string | null> {
   if (!path) {
     return null;
   }
 
-  return supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+  const { data, error } = await supabase.storage
+    .from(IMAGE_BUCKET)
+    .createSignedUrl(path, SIGNED_URL_SECONDS);
+
+  if (error) {
+    console.error("사진 주소 생성 실패:", path, error);
+    return null;
+  }
+
+  return data.signedUrl;
+}
+
+// 여러 장을 한 번의 요청으로 처리한다. 결과: { [path]: signedUrl }
+export async function imageUrls(
+  supabase: ServerSupabase,
+  paths: (string | null | undefined)[]
+): Promise<Record<string, string>> {
+  const targets = [
+    ...new Set(paths.filter((path): path is string => Boolean(path))),
+  ];
+
+  if (targets.length === 0) {
+    return {};
+  }
+
+  const { data, error } = await supabase.storage
+    .from(IMAGE_BUCKET)
+    .createSignedUrls(targets, SIGNED_URL_SECONDS);
+
+  if (error) {
+    console.error("사진 주소 생성 실패:", error);
+    return {};
+  }
+
+  const urls: Record<string, string> = {};
+
+  for (const item of data) {
+    if (item.path && item.signedUrl && !item.error) {
+      urls[item.path] = item.signedUrl;
+    } else {
+      console.error("사진 주소 생성 실패:", item.path, item.error);
+    }
+  }
+
+  return urls;
 }

@@ -7,6 +7,7 @@ import {
   failure,
   FormError,
   formErrorMessage,
+  serverErrorMessage,
   isUuid,
   readDate,
   readNumber,
@@ -76,8 +77,7 @@ export async function createHospitalRecord(
     .single();
 
   if (error) {
-    console.error("진료 기록 등록 실패:", error);
-    return failure(formData, `진료 기록 등록 실패: ${error.message}`);
+    return failure(formData, serverErrorMessage("진료 기록을 저장하지 못했습니다.", error));
   }
 
   redirect(`/pets/${petId}/hospital/${data.id}`);
@@ -112,8 +112,7 @@ export async function updateHospitalRecord(
     .select("id");
 
   if (error) {
-    console.error("진료 기록 수정 실패:", error);
-    return failure(formData, `진료 기록 수정 실패: ${error.message}`);
+    return failure(formData, serverErrorMessage("진료 기록을 저장하지 못했습니다.", error));
   }
 
   if (data.length === 0) {
@@ -140,7 +139,7 @@ export async function deleteHospitalRecord(
     .eq("pet_id", petId);
 
   if (error) {
-    return { error: `진료 기록 삭제 실패: ${error.message}` };
+    return { error: serverErrorMessage("진료 기록을 삭제하지 못했습니다.", error) };
   }
 
   redirect(`/pets/${petId}/hospital`);

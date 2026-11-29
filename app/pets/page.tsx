@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { imageUrl } from "@/lib/images";
+import { imageUrls } from "@/lib/images";
 import { speciesLabel } from "@/lib/pets";
 import { backLinkClass, primaryButtonClass } from "@/lib/ui";
 
@@ -16,6 +16,11 @@ export default async function PetsPage() {
   if (error) {
     throw new Error(`반려동물 목록 조회 실패: ${error.message}`);
   }
+
+  const urls = await imageUrls(
+    supabase,
+    pets.map((pet) => pet.profile_image_path)
+  );
 
   return (
     <main className="min-h-screen bg-white">
@@ -52,7 +57,9 @@ export default async function PetsPage() {
         ) : (
           <div className="mt-10 grid gap-5 sm:grid-cols-2">
             {pets.map((pet) => {
-              const url = imageUrl(supabase, pet.profile_image_path);
+              const url = pet.profile_image_path
+                ? urls[pet.profile_image_path]
+                : null;
 
               return (
                 <Link
