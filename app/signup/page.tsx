@@ -269,6 +269,14 @@ export default function SignupPage() {
                 </span>
               </label>
 
+              {/* 개인정보보호법 제15조: 동의 받을 때 알려야 할 4가지 요약 */}
+              <ul className="ml-6 space-y-1 rounded-lg bg-zinc-50 p-3 text-xs leading-5 text-zinc-500">
+                <li>목적: 회원 식별, 반려동물 기록 저장·조회 서비스 제공</li>
+                <li>항목: 이메일, 비밀번호(암호화), 닉네임, 반려동물 정보·사진·기록</li>
+                <li>보유기간: 회원탈퇴 시 즉시 삭제</li>
+                <li>동의를 거부할 수 있으나, 거부하면 회원가입을 할 수 없습니다.</li>
+              </ul>
+
               <label className="flex items-start gap-2 text-sm text-zinc-700">
                 <input
                   type="checkbox"

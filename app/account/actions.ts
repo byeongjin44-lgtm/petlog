@@ -42,9 +42,29 @@ export async function deleteAccount(): Promise<ActionState> {
   ].filter((path): path is string => Boolean(path));
 
   for (let index = 0; index < paths.length; index += REMOVE_CHUNK_SIZE) {
-    const { error: removeError } = await supabase.storage
+    const chunk = paths.slice(index, index + REMOVE_CHUNK_SIZE);
+    const { data: removed, error: removeError } = await supabase.storage
       .from(IMAGE_BUCKET)
-      .remove(paths.slice(index, index + REMOVE_CHUNK_SIZE));
+      .remove(chunk);
+
+    // Storage 권한(select/delete 정책)이 없으면 오류 없이 빈 결과가 온다.
+    // 한 장도 지워지지 않았다면 사진이 남은 채 계정만 지워지지 않도록 멈춘다.
+    // (일부만 빠진 경우는 이미 없는 파일일 수 있으므로 기록만 남기고 진행)
+    if (!removeError && (removed?.length ?? 0) === 0) {
+      return {
+        error: serverErrorMessage(
+          "회원탈퇴를 진행하지 못했습니다. (사진 삭제 실패)",
+          new Error(`Storage remove returned 0 of ${chunk.length} files`)
+        ),
+      };
+    }
+
+    if (!removeError && (removed?.length ?? 0) < chunk.length) {
+      console.error(
+        "탈퇴 중 일부 사진 파일을 찾지 못함:",
+        chunk.length - (removed?.length ?? 0)
+      );
+    }
 
     if (removeError) {
       return {
