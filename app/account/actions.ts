@@ -47,22 +47,17 @@ export async function deleteAccount(): Promise<ActionState> {
       .from(IMAGE_BUCKET)
       .remove(chunk);
 
-    // Storage 권한(select/delete 정책)이 없으면 오류 없이 빈 결과가 온다.
-    // 한 장도 지워지지 않았다면 사진이 남은 채 계정만 지워지지 않도록 멈춘다.
-    // (일부만 빠진 경우는 이미 없는 파일일 수 있으므로 기록만 남기고 진행)
-    if (!removeError && (removed?.length ?? 0) === 0) {
-      return {
-        error: serverErrorMessage(
-          "회원탈퇴를 진행하지 못했습니다. (사진 삭제 실패)",
-          new Error(`Storage remove returned 0 of ${chunk.length} files`)
-        ),
-      };
-    }
-
+    // 이미 없는 파일(예: 탈퇴 재시도)은 지워진 목록에 빠진다. 이때 탈퇴를 막으면
+    // 영영 탈퇴할 수 없게 되므로 기록만 남기고 진행한다.
+    // ※ Storage 정책에 본인 폴더 select/delete가 없으면 오류 없이 0개가 지워진다.
+    //   이 경우는 코드로 구분할 수 없으므로 배포 전 정책 확인 SQL로 막는다.
+    //   (supabase/migrations/20261129000100_private_pet_images_bucket.sql 주석)
     if (!removeError && (removed?.length ?? 0) < chunk.length) {
       console.error(
-        "탈퇴 중 일부 사진 파일을 찾지 못함:",
-        chunk.length - (removed?.length ?? 0)
+        "탈퇴 중 지워지지 않은 사진 파일:",
+        chunk.length - (removed?.length ?? 0),
+        "/",
+        chunk.length
       );
     }
 

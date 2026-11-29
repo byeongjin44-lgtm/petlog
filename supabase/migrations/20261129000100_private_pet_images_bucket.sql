@@ -27,6 +27,8 @@
 --     where schemaname = 'storage' and tablename = 'objects';
 --     -- cmd = 'SELECT' 이고 조건에 (storage.foldername(name))[1] = auth.uid()::text
 --     -- 같은 본인 폴더 조건이 있으면 OK
+--     -- cmd = 'DELETE' 정책도 같은 조건으로 있어야 회원탈퇴 때 사진 파일이 지워진다
+--     -- (없으면 오류 없이 파일이 남는다 — app/account/actions.ts 참고)
 --   select 정책이 없다면, 코드 배포 전에 아래 정책을 먼저 추가해야 사진이 보인다.
 --   (필요할 때만 주석을 풀어 따로 실행)
 --     create policy "Users can view own pet images"
