@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import LogoutButton from "@/app/components/LogoutButton";
+import LegalLinks from "@/app/components/LegalLinks";
  
 export default async function Home() {
    const supabase = await createClient();
@@ -44,6 +45,13 @@ export default async function Home() {
                 내 반려동물
               </Link>
 
+              <Link
+                href="/account"
+                className="flex h-12 items-center justify-center rounded-xl border border-zinc-200 bg-white text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
+              >
+                계정 설정
+              </Link>
+
               <LogoutButton />
             </>
           ) : (
@@ -64,6 +72,8 @@ export default async function Home() {
             </>
           )}
         </div>
+
+        <LegalLinks className="mt-12" />
       </section>
     </main>
   );
