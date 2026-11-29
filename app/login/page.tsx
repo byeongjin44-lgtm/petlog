@@ -4,6 +4,8 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { authErrorMessage } from "@/lib/auth-errors";
+import LegalLinks from "@/app/components/LegalLinks";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -35,7 +37,7 @@ export default function LoginPage() {
     setIsLoading(false);
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(authErrorMessage(error));
       return;
     }
 
@@ -103,6 +105,15 @@ export default function LoginPage() {
               <p className="text-sm text-red-500">{errorMessage}</p>
             )}
 
+            <div className="text-right">
+              <Link
+                href="/forgot-password"
+                className="text-sm text-zinc-500 hover:text-zinc-900 hover:underline"
+              >
+                비밀번호를 잊으셨나요?
+              </Link>
+            </div>
+
             <button
               type="submit"
               disabled={isLoading}
@@ -136,6 +147,8 @@ export default function LoginPage() {
               회원가입
             </a>
           </p>
+
+          <LegalLinks className="mt-10" />
         </div>
       </section>
     </main>
