@@ -8,4 +8,4 @@ export const CONTACT_EMAIL = "byeongjin44@gmail.com";
 export const POLICY_EFFECTIVE_DATE = "2026년 12월 1일";
 // Supabase Dashboard → Project Settings → General 의 Region 을 보고 국가 이름으로 적어주세요.
 // (예: ap-northeast-2 → "대한민국(서울)", ap-southeast-1 → "싱가포르", us-east-1 → "미국")
-export const SUPABASE_REGION_COUNTRY = "[Supabase 서버 지역 국가]";
+export const SUPABASE_REGION_COUNTRY = "일본(도쿄)";
