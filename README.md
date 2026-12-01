@@ -1,3 +1,17 @@
+# petLog
+
+## 배포 (Vercel)
+
+- 운영 주소: https://petlog-hnxf.vercel.app/ (`main` 브랜치가 자동 반영됨)
+- 다른 브랜치에 push 하면 Vercel이 미리보기 주소를 자동으로 만든다.
+- Vercel 환경변수 (Production · Preview 모두): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  - 값은 로컬 `.env.local`과 같다. secret / service_role 키는 넣지 않는다.
+- Supabase → Authentication → URL Configuration
+  - Site URL: 운영 주소
+  - Redirect URLs: `https://petlog-hnxf.vercel.app/**`, 미리보기용 `https://petlog-hnxf-*.vercel.app/**`, 로컬용 `http://localhost:3000/**`
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
