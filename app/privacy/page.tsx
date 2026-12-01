@@ -5,6 +5,7 @@ import {
   APP_NAME,
   CONTACT_EMAIL,
   OPERATOR_NAME,
+  PRIVACY_OFFICER_NAME,
   POLICY_EFFECTIVE_DATE,
   SUPABASE_REGION_COUNTRY,
 } from "@/lib/site";
@@ -197,7 +198,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="11. 개인정보 보호책임자">
         <ul className={listClass}>
-          <li>이름: {OPERATOR_NAME}</li>
+          <li>이름: {PRIVACY_OFFICER_NAME}</li>
           <li>이메일: {CONTACT_EMAIL}</li>
         </ul>
         <p>
