@@ -1,11 +1,12 @@
 // petLog 서비스 워커 (최소 버전)
 // - 목적: 앱 설치 조건 충족 + 인터넷이 끊겼을 때 안내 페이지 표시
 // - 개인정보 보호: 로그인 사용자 데이터, API, Supabase 응답, 사진은 절대 캐시하지 않는다.
-//   캐시에는 정적 오프라인 안내 페이지와 아이콘만 넣는다.
+//   캐시에는 정적 오프라인 안내 페이지 한 개만 넣는다.
 
-const CACHE_NAME = "petlog-offline-v1";
+const CACHE_NAME = "petlog-offline-v2";
 const OFFLINE_URL = "/offline.html";
-const PRECACHE_URLS = [OFFLINE_URL, "/icons/icon-192.png"];
+// 아이콘은 offline.html 안에 직접 들어 있으므로 이 한 파일만 저장한다.
+const PRECACHE_URLS = [OFFLINE_URL];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
