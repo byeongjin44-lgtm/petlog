@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { imageUrls } from "@/lib/images";
 import { speciesLabel } from "@/lib/pets";
+import InstallGuide from "@/app/components/InstallGuide";
 import { backLinkClass, primaryButtonClass } from "@/lib/ui";
 
 export default async function PetsPage() {
@@ -28,6 +29,8 @@ export default async function PetsPage() {
         <Link href="/" className={backLinkClass}>
           ← 처음으로
         </Link>
+
+        <InstallGuide className="mt-6" />
 
         <div className="mt-6 flex items-center justify-between gap-4">
           <div>

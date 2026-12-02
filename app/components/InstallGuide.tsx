@@ -1,0 +1,254 @@
+"use client";
+
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+// 앱 설치 안내
+// - 이미 앱(홈 화면 아이콘, 구글 플레이 앱)으로 열었으면 아무것도 보이지 않는다.
+// - 안드로이드 Chrome 등: "앱으로 설치" 버튼 → 브라우저 설치 창
+// - 아이폰 Safari: 공유 버튼 → "홈 화면에 추가" 안내
+// - 아이폰 인앱 브라우저(카카오톡 등)·iOS Chrome: Safari로 열도록 안내 + 주소 복사
+// - 닫으면 14일 동안 보이지 않는다.
+// 서버 렌더링과 화면이 어긋나지 않도록, 화면에 붙은(마운트) 뒤에만 판단한다.
+
+const DISMISS_KEY = "petlog-install-guide-dismissed-until";
+const DISMISS_DAYS = 14;
+
+// 브라우저 환경으로 정해지는 안내 종류 ("server" = 서버 렌더링·하이드레이션 중)
+type EnvMode = "server" | "hidden" | "ios-safari" | "ios-other" | "other";
+
+// Chrome 등이 보내는 설치 이벤트 (TypeScript 기본 타입에 없음)
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+};
+
+function isStandalone() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    // 구글 플레이 앱(TWA)으로 열면 referrer가 android-app:// 로 시작한다.
+    document.referrer.startsWith("android-app://")
+  );
+}
+
+function isIos(ua: string) {
+  return (
+    /iPhone|iPad|iPod/i.test(ua) ||
+    // iPadOS는 데스크톱(Mac)처럼 보이므로 터치 지원 여부로 구분
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+}
+
+// 카카오톡·네이버·인스타그램·페이스북·라인 등 앱 안의 브라우저, iOS용 Chrome/Firefox/Edge 등
+function isIosNonSafari(ua: string) {
+  return /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|everytimeApp|CriOS|FxiOS|EdgiOS|Whale|SamsungBrowser|GSA\//i.test(
+    ua
+  );
+}
+
+function isDismissed() {
+  try {
+    const until = Number(window.localStorage.getItem(DISMISS_KEY));
+    return Number.isFinite(until) && until > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function saveDismiss() {
+  try {
+    window.localStorage.setItem(
+      DISMISS_KEY,
+      String(Date.now() + DISMISS_DAYS * 24 * 60 * 60 * 1000)
+    );
+  } catch {
+    // 저장이 막힌 환경(사생활 보호 모드 등)에서는 이번 화면에서만 닫는다.
+  }
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // 일부 인앱 브라우저는 clipboard API를 막아 두므로 예전 방식으로 한 번 더 시도
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(textarea);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function getEnvMode(): EnvMode {
+  if (isStandalone() || isDismissed()) return "hidden";
+  const ua = navigator.userAgent;
+  if (isIos(ua)) return isIosNonSafari(ua) ? "ios-other" : "ios-safari";
+  return "other";
+}
+
+// 환경 정보는 바뀌지 않으므로 구독할 것이 없다.
+function subscribeNothing() {
+  return () => {};
+}
+
+export default function InstallGuide({ className = "" }: { className?: string }) {
+  // 서버에서는 "server"(아무것도 안 보임), 화면에 붙은 뒤 실제 브라우저 기준으로 다시 판단
+  const envMode = useSyncExternalStore(
+    subscribeNothing,
+    getEnvMode,
+    () => "server" as const
+  );
+  const [closed, setClosed] = useState(false);
+  const [installEvent, setInstallEvent] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [copyMessage, setCopyMessage] = useState("");
+
+  useEffect(() => {
+    if (envMode !== "other") return;
+
+    function handleBeforeInstallPrompt(event: Event) {
+      event.preventDefault();
+      setInstallEvent(event as BeforeInstallPromptEvent);
+    }
+
+    function handleInstalled() {
+      setInstallEvent(null);
+    }
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleInstalled);
+
+    return () => {
+      window.removeEventListener(
+        "beforeinstallprompt",
+        handleBeforeInstallPrompt
+      );
+      window.removeEventListener("appinstalled", handleInstalled);
+    };
+  }, [envMode]);
+
+  const mode = closed
+    ? "hidden"
+    : envMode === "ios-safari" || envMode === "ios-other"
+      ? envMode
+      : envMode === "other" && installEvent
+        ? "prompt"
+        : "hidden";
+
+  if (mode === "hidden") return null;
+
+  function handleClose() {
+    saveDismiss();
+    setClosed(true);
+  }
+
+  async function handleInstall() {
+    if (!installEvent) return;
+
+    try {
+      await installEvent.prompt();
+      await installEvent.userChoice;
+    } catch (error) {
+      console.error("앱 설치 창 열기 실패:", error);
+    }
+
+    // 설치 창은 한 번만 쓸 수 있으므로 설치했든 취소했든 안내를 닫는다.
+    setInstallEvent(null);
+    setClosed(true);
+  }
+
+  async function handleCopy() {
+    const ok = await copyText(window.location.href);
+    setCopyMessage(
+      ok
+        ? "주소를 복사했어요. Safari 주소창에 붙여넣어 주세요."
+        : "복사하지 못했어요. 주소창의 주소를 길게 눌러 복사해 주세요."
+    );
+  }
+
+  return (
+    <div
+      role="region"
+      aria-label="앱 설치 안내"
+      className={`relative w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4 text-left ${className}`}
+    >
+      <button
+        type="button"
+        onClick={handleClose}
+        aria-label="설치 안내 닫기"
+        className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full text-lg text-zinc-400 transition hover:bg-zinc-200 hover:text-zinc-700"
+      >
+        ×
+      </button>
+
+      <p className="pr-6 text-sm font-semibold text-zinc-900">
+        petLog를 앱처럼 쓰세요
+      </p>
+
+      {mode === "prompt" && (
+        <>
+          <p className="mt-1 text-sm leading-6 text-zinc-500">
+            홈 화면에 아이콘이 생겨서 바로 열 수 있어요.
+          </p>
+          <button
+            type="button"
+            onClick={handleInstall}
+            className="mt-3 flex h-11 w-full items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white transition hover:bg-zinc-700"
+          >
+            앱으로 설치
+          </button>
+        </>
+      )}
+
+      {mode === "ios-safari" && (
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-6 text-zinc-600">
+          <li>
+            화면 하단의 <span className="font-semibold">공유 버튼(□↑)</span>을
+            누르세요.
+          </li>
+          <li>
+            목록에서 <span className="font-semibold">&apos;홈 화면에 추가&apos;</span>를
+            누르세요.
+          </li>
+          <li>
+            오른쪽 위 <span className="font-semibold">&apos;추가&apos;</span>를 누르면
+            완료!
+          </li>
+        </ol>
+      )}
+
+      {mode === "ios-other" && (
+        <>
+          <p className="mt-1 text-sm leading-6 text-zinc-600">
+            아이폰에서는 <span className="font-semibold">Safari</span>로 열어야
+            앱으로 설치할 수 있어요. 아래 버튼으로 주소를 복사한 뒤 Safari에
+            붙여넣어 주세요.
+          </p>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="mt-3 flex h-11 w-full items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white transition hover:bg-zinc-700"
+          >
+            주소 복사
+          </button>
+          {copyMessage && (
+            <p className="mt-2 text-xs text-zinc-500" role="status">
+              {copyMessage}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

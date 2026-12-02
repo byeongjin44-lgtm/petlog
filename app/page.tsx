@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import LogoutButton from "@/app/components/LogoutButton";
 import LegalLinks from "@/app/components/LegalLinks";
+import InstallGuide from "@/app/components/InstallGuide";
  
 export default async function Home() {
    const supabase = await createClient();
@@ -13,6 +14,8 @@ export default async function Home() {
   return (
     <main className="min-h-screen bg-white">
       <section className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
+        <InstallGuide className="mb-10 max-w-xs" />
+
         <div className="mb-12">
           <p className="mb-4 text-sm font-medium tracking-[0.3em] text-zinc-400">
             PET + LOG
