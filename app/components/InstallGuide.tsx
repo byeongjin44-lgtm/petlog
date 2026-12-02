@@ -31,10 +31,18 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-// 구글 플레이 앱(TWA)으로 열면 첫 화면의 referrer가 android-app:// 로 시작한다.
+// 구글 플레이 앱(TWA)으로 열면 첫 화면의 referrer가 android-app://<패키지명> 이 된다.
+// 다른 앱(카카오톡·Gmail 등)에서 Chrome으로 넘어와도 android-app://com.kakao.talk 처럼 채워지므로
+// 반드시 우리 앱 패키지명과 정확히 비교한다. 패키지명이 정해지기 전(빈 값)에는 이 판별을 쓰지 않는다.
+// (앱 안에서는 display-mode: standalone 판별로도 숨겨진다)
 // 다음 페이지부터는 referrer가 바뀌므로, 처음 판별한 결과를 sessionStorage에 기억한다.
+const TWA_PACKAGE_NAME = ""; // 구글 플레이 앱을 만들면 패키지명 입력 (예: "app.petlog.twa")
+
 function isTwa() {
-  if (document.referrer.startsWith("android-app://")) {
+  if (!TWA_PACKAGE_NAME) return false;
+
+  const referrer = document.referrer.replace(/\/$/, "");
+  if (referrer === `android-app://${TWA_PACKAGE_NAME}`) {
     try {
       window.sessionStorage.setItem(TWA_KEY, "1");
     } catch {
